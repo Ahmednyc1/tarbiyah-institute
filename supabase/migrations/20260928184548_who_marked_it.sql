@@ -22,6 +22,9 @@
 -- building for today, and can be added when the institute has enough teachers
 -- for it to matter.
 -- ============================================================================
+--
+-- Applied to production as version 20260928184548; the SQL below is exactly what
+-- production recorded (supabase_migrations.schema_migrations). Realigned 21 Nov 2026.
 
 alter table public.student_grades
   drop constraint if exists student_grades_graded_by_fkey;
@@ -33,7 +36,6 @@ alter table public.student_grades
 comment on column public.student_grades.graded_by is
   'The person who set this mark — a teacher or an administrator. ON DELETE SET '
   'NULL: losing the marker must never delete the mark.';
-
 
 alter table public.attendance
   drop constraint if exists attendance_recorded_by_fkey;

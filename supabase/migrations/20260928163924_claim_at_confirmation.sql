@@ -33,6 +33,10 @@
 -- ---------------------------------------------------------------------------
 -- The name derivation both triggers need
 -- ---------------------------------------------------------------------------
+--
+-- Applied to production as version 20260928163924; the SQL below is exactly what
+-- production recorded (supabase_migrations.schema_migrations). Realigned 21 Nov 2026.
+
 create or replace function app.names_from_meta(
   p_meta      jsonb,
   out o_first text,
@@ -72,10 +76,6 @@ comment on function app.names_from_meta is
   'Providers disagree about which keys they send; this is the one place that '
   'knows about all of them.';
 
-
--- ---------------------------------------------------------------------------
--- At insert: act only if the address is already confirmed
--- ---------------------------------------------------------------------------
 create or replace function app.handle_new_auth_user()
 returns trigger
 language plpgsql
@@ -88,9 +88,6 @@ declare
   v_last    text;
   v_claimed uuid;
 begin
-  -- An unconfirmed signup creates nothing. Anyone can POST to /auth/v1/signup
-  -- with any address they like; until it is confirmed we know only that a
-  -- stranger typed it. handle_auth_user_confirmed does the work instead.
   if new.email_confirmed_at is null then
     return new;
   end if;
@@ -107,9 +104,6 @@ begin
     new.id,
     v_first,
     v_last,
-    -- Somebody else already holds this address on a record we could not claim
-    -- (it has a login of its own). Leave ours blank rather than violate
-    -- people_email_unique; an admin can merge the two by hand.
     case
       when exists (select 1 from public.people where lower(email) = lower(new.email))
       then null
@@ -127,10 +121,6 @@ comment on function app.handle_new_auth_user is
   'Attaches a login that arrives already confirmed. Most do not — see '
   'handle_auth_user_confirmed, which carries Google and magic links both.';
 
-
--- ---------------------------------------------------------------------------
--- At confirmation: the ordinary path
--- ---------------------------------------------------------------------------
 create or replace function app.handle_auth_user_confirmed()
 returns trigger
 language plpgsql
@@ -148,9 +138,6 @@ begin
 
   select id into v_person from public.people where auth_user_id = new.id;
 
-  -- Already has a record of its own — only rows predating this migration, or
-  -- a login confirmed twice. Adopt the now-verified address if it is free, and
-  -- never reassign somebody else's row.
   if v_person is not null then
     update public.people
        set email = new.email

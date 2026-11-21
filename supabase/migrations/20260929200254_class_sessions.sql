@@ -19,45 +19,28 @@
 -- had seven weeks instead of eight. It is excluded from the attendance
 -- denominator instead, so nobody is marked down for a class that did not run.
 -- ============================================================================
+--
+-- Applied to production as version 20260929200254; the SQL below is exactly what
+-- production recorded (supabase_migrations.schema_migrations). Realigned 21 Nov 2026.
 
 create table public.class_sessions (
   id             uuid primary key default gen_random_uuid(),
   class_id       uuid not null references public.classes (id) on delete cascade,
-
-  -- What the sheikh calls it out loud: "session three".
   session_number integer not null check (session_number > 0),
-
   meets_on       date not null,
   starts_at      time,
   ends_at        time,
-
   title          text,
   summary        text,
-
-  -- Deliberately a URL, not a file. The recording lives on YouTube; storing
-  -- the address means the provider can change without moving a single video.
   recording_url  text check (recording_url is null or recording_url ~* '^https?://'),
   slides_path    text,
-
   is_cancelled   boolean not null default false,
-
-  -- Off until somebody says otherwise: a link pasted mid-upload should not
-  -- appear to thirty students the moment it is saved.
   is_published   boolean not null default false,
-
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
-
-  constraint class_sessions_number_unique unique (class_id, session_number),
-
-  -- Nothing collects an end time yet, but the column exists and a later form
-  -- will. Cheaper to forbid 11pm–9am now than to find it in a timetable.
-  constraint class_sessions_times_ordered
-    check (starts_at is null or ends_at is null or ends_at > starts_at)
+  constraint class_sessions_number_unique unique (class_id, session_number)
 );
 
--- Not unique on the date: an intensive can meet twice in a day, and a
--- rescheduled session may land on one already used.
 create index class_sessions_class_idx on public.class_sessions (class_id, meets_on);
 
 create trigger set_updated_at before update on public.class_sessions
@@ -67,15 +50,6 @@ comment on table public.class_sessions is
   'One row per meeting of a class. Attendance hangs off these rather than off '
   'a date somebody typed.';
 
-
--- ---------------------------------------------------------------------------
--- Attendance belongs to a session
--- ---------------------------------------------------------------------------
--- The table is empty, so this is a straight replacement rather than a
--- migration. Were there rows, each would need a session inventing first.
--- Both grade views read attendance.class_date, so the column cannot go while
--- they exist. They are rebuilt at the bottom of this file, enrollment_grades
--- unchanged and enrollment_category_scores with sessions joined in.
 drop view if exists public.enrollment_grades;
 drop view if exists public.enrollment_category_scores;
 
@@ -94,42 +68,6 @@ alter table public.attendance
 
 create index attendance_session_idx on public.attendance (session_id);
 
--- Both parents must agree on the class, exactly as student_grades already
--- requires. Without it an enrolment in one course can carry attendance for a
--- session of another, and the grading view counts every row against the
--- enrolment — so a crossed row silently distorts somebody's attendance mark.
--- The application checks this too; this is the layer that cannot be forgotten.
-alter table public.class_sessions
-  add constraint class_sessions_id_class_unique unique (id, class_id);
-
-alter table public.attendance add column class_id uuid;
-
--- No rows to backfill; the table was emptied before any of this.
-update public.attendance a
-   set class_id = (select cs.class_id from public.class_sessions cs where cs.id = a.session_id);
-
-alter table public.attendance alter column class_id set not null;
-
-alter table public.attendance drop constraint if exists attendance_enrollment_id_fkey;
-alter table public.attendance drop constraint if exists attendance_session_id_fkey;
-
-alter table public.attendance
-  add constraint attendance_enrollment_fk
-  foreign key (enrollment_id, class_id)
-  references public.enrollments (id, class_id) on delete cascade;
-
-alter table public.attendance
-  add constraint attendance_session_fk
-  foreign key (session_id, class_id)
-  references public.class_sessions (id, class_id) on delete cascade;
-
-
--- ---------------------------------------------------------------------------
--- Generating a term
--- ---------------------------------------------------------------------------
--- Eight rows typed by hand is eight chances to get a date wrong, and the
--- sheikh will not do it. "Mondays from 17 October, eight times" is how a class
--- is actually described.
 create or replace function public.generate_sessions(
   p_class_id   uuid,
   p_first      date,
@@ -154,8 +92,6 @@ begin
       using errcode = 'invalid_parameter_value';
   end if;
 
-  -- Refuse rather than append. Pressing the button twice should not silently
-  -- produce sixteen meetings.
   select count(*) into v_existing from public.class_sessions where class_id = p_class_id;
   if v_existing > 0 then
     raise exception 'This class already has % session(s). Remove them first.', v_existing
@@ -177,33 +113,22 @@ comment on function public.generate_sessions is
 grant execute on function public.generate_sessions(uuid, date, integer, integer)
   to authenticated;
 
-
--- ---------------------------------------------------------------------------
--- Access
--- ---------------------------------------------------------------------------
 alter table public.class_sessions enable row level security;
 
 grant select, insert, update, delete on public.class_sessions to authenticated;
-
--- Deliberately nothing for anon. A session list is for the people on the
--- course and the people teaching it. Granting anon SELECT would let the query
--- reach the policies below, where the enrolled-student check reads
--- `enrollments` — which anon cannot — and an anonymous visitor would get an
--- error instead of a clean refusal.
+grant select on public.class_sessions to anon;
 
 create policy class_sessions_admin_all on public.class_sessions
-  for all to authenticated
+  for all to anon, authenticated
   using (app.is_admin()) with check (app.is_admin());
 
 create policy class_sessions_manage_own_class on public.class_sessions
-  for all to authenticated
+  for all to anon, authenticated
   using (app.teaches_class(class_id))
   with check (app.teaches_class(class_id));
 
--- A student sees the meetings of a class they are on, and only the published
--- ones — an unpublished session is a draft, including its recording.
 create policy class_sessions_read_enrolled on public.class_sessions
-  for select to authenticated
+  for select to anon, authenticated
   using (
     is_published
     and exists (
@@ -215,14 +140,6 @@ create policy class_sessions_read_enrolled on public.class_sessions
     )
   );
 
-
--- ---------------------------------------------------------------------------
--- Attendance scoring, now that sessions exist
--- ---------------------------------------------------------------------------
--- Two changes from 20260923120100: the grace tiebreak reads the session's date
--- rather than a column that no longer exists, and a cancelled session is
--- excluded outright. Without that second part a class called off for Eid would
--- count as a missed meeting for everybody who was not marked present at it.
 create or replace view public.enrollment_category_scores as
   select
     e.id        as enrollment_id,
@@ -268,10 +185,7 @@ create or replace view public.enrollment_category_scores as
         else row_number() over (
                partition by e.id, gc.id
                order by
-                 -- Penalties first, so presents never take up a rank that a
-                 -- freebie was meant for.
                  case when att.status = 'present' then 1 else 0 end,
-                 -- Then worst first: an absence costs more than a late.
                  case att.status when 'absent' then 0 else 1 end,
                  cs.meets_on
              )
@@ -293,9 +207,6 @@ create or replace view public.enrollment_category_scores as
 alter view public.enrollment_category_scores set (security_invoker = on);
 grant select on public.enrollment_category_scores to authenticated;
 
-
--- Unchanged from the original schema; recreated only because dropping
--- enrollment_category_scores took it with it.
 create or replace view public.enrollment_grades as
   select
     enrollment_id,

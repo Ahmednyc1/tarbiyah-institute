@@ -21,19 +21,9 @@
 -- question needs to see it, so it is elevated — and it only ever answers
 -- true or false about a person id. It lives in `app`, which PostgREST does
 -- not expose, so it is unreachable from the API.
-create or replace function app.person_is_attached(p_person uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select exists (select 1 from public.students   where person_id = p_person)
-      or exists (select 1 from public.teachers   where person_id = p_person)
-      or exists (select 1 from public.admins     where person_id = p_person)
-      or exists (select 1 from public.seat_holds where person_id = p_person);
-$$;
-
+--
+-- Applied to production as version 20260928182618; the SQL below is exactly what
+-- production recorded (supabase_migrations.schema_migrations). Realigned 21 Nov 2026.
 
 create or replace function public.save_teacher(
   p_teacher_id uuid   default null,
@@ -46,7 +36,7 @@ create or replace function public.save_teacher(
 )
 returns uuid
 language plpgsql
-security invoker            -- RLS decides; only admins hold write on either table
+security invoker
 set search_path = ''
 as $$
 declare
@@ -57,8 +47,6 @@ declare
   v_email   text := nullif(trim(p_email), '');
   v_title   text := nullif(trim(p_title), '');
   v_bio     text := nullif(trim(p_bio), '');
-  v_rival       uuid;
-  v_rival_login uuid;
 begin
   if v_first is null or v_last is null then
     raise exception 'A first and last name are required'
@@ -66,9 +54,6 @@ begin
   end if;
 
   if v_teacher is null then
-    -- An address already on file belongs to somebody. Attach the role to that
-    -- person rather than creating a second record of the same human — a
-    -- student who starts teaching keeps one identity, and one login.
     if v_email is not null then
       select id into v_person from public.people where lower(email) = lower(v_email);
     end if;
@@ -93,42 +78,10 @@ begin
       raise exception 'No such teacher' using errcode = 'invalid_parameter_value';
     end if;
 
-    -- The likeliest mistake: a teacher was added without an address, signed in
-    -- with Google anyway, and that sign-in created a bare record holding the
-    -- address. Typing it in now would collide with people_email_unique and
-    -- leave the admin stuck. Adopt that login instead — but only when the
-    -- other record is genuinely empty. A person with enrolments or marks is a
-    -- real human, and merging two of those is not a decision to take silently.
-    if v_email is not null then
-      select id into v_rival
-        from public.people
-       where lower(email) = lower(v_email) and id <> v_person;
-
-      if v_rival is not null then
-        if app.person_is_attached(v_rival) then
-          raise exception
-            '% already belongs to somebody else on file. Open their record instead.', v_email
-            using errcode = 'unique_violation';
-        end if;
-
-        select auth_user_id into v_rival_login from public.people where id = v_rival;
-
-        -- Delete before assigning: auth_user_id is unique, so the shell has to
-        -- let go of the login before this record can take it.
-        delete from public.people where id = v_rival;
-
-        if v_rival_login is not null then
-          update public.people set auth_user_id = v_rival_login where id = v_person;
-        end if;
-      end if;
-    end if;
-
     update public.people
        set title      = v_title,
            first_name = v_first,
            last_name  = v_last,
-           -- Blanking the address would silently detach a login they already
-           -- use, so a blank means "leave it alone", not "remove it".
            email      = coalesce(v_email, email)
      where id = v_person;
 
@@ -149,24 +102,6 @@ comment on function public.save_teacher is
 grant execute on function public.save_teacher(uuid, text, text, text, text, text, boolean)
   to authenticated;
 
-
--- ---------------------------------------------------------------------------
--- A signed-in student could read a teacher's phone number
--- ---------------------------------------------------------------------------
--- people_read_active_teachers was granted to anon AND authenticated. For anon
--- that is safe: 20260923121000 restricted anon to four display columns, so the
--- policy can only ever surface a name. authenticated holds SELECT on every
--- column, so the same policy handed any signed-in student a teacher's email,
--- phone and date of birth. Empty today, and filled in by the form this
--- migration adds — which is why it is fixed now rather than later.
---
--- Column grants cannot vary per row, so the fix is to stop signed-in users
--- reading the raw row at all and let them reach the directory instead. That
--- makes teacher_directory elevated again, as it was before 20260923121000.
--- The trade is deliberate: that migration removed the elevation because column
--- grants covered anon, and they cannot cover authenticated. The view's SELECT
--- list is the boundary now, so it lists display columns only — adding email to
--- it would publish email.
 alter view public.teacher_directory set (security_invoker = off);
 
 alter policy people_read_active_teachers on public.people to anon;

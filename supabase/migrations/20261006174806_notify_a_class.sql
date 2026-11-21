@@ -20,22 +20,18 @@
 -- teaches the class or administers the institute. A teacher may notify their
 -- own class and learn nothing about anybody else's.
 -- ============================================================================
+--
+-- Applied to production as version 20261006174806; the SQL below is exactly what
+-- production recorded (supabase_migrations.schema_migrations). Realigned 21 Nov 2026.
 
 alter table public.emails add column context_id uuid;
 
 comment on column public.emails.context_id is
-  'The thing the email was about — a class_sessions.id or an assignments.id. '
-  'Deliberately untyped and unconstrained: it spans tables, and the record '
-  'that a message was sent must outlive the row that prompted it.';
+  'The thing the email was about — a class_sessions.id or an assignments.id. Deliberately untyped and unconstrained: it spans tables, and the record that a message was sent must outlive the row that prompted it.';
 
--- Answers "has this already gone out?" without scanning.
 create index emails_context_idx on public.emails (kind, context_id)
   where context_id is not null;
 
-
--- ---------------------------------------------------------------------------
--- Who is on the roster, and where to write to them
--- ---------------------------------------------------------------------------
 create or replace function public.class_roster_email_context(p_class_id uuid)
 returns table (
   person_id  uuid,
@@ -48,9 +44,6 @@ security definer
 set search_path = ''
 as $$
 begin
-  -- SECURITY DEFINER reads past every policy, so the check has to be here.
-  -- Without it this function is a way for any signed-in person to download the
-  -- email address of every student in the institute, one class at a time.
   if not (app.teaches_class(p_class_id) or app.is_admin()) then
     raise exception 'You do not teach that class'
       using errcode = 'insufficient_privilege';
@@ -63,18 +56,13 @@ begin
       join public.people   p on p.id = s.person_id
      where e.class_id = p_class_id
        and e.status <> 'dropped'
-       -- Somebody enrolled at the desk may have no address on file. They are
-       -- excluded here rather than filtered later, so the caller's count is
-       -- the number of people who will actually be written to.
        and p.email is not null
      order by p.first_name;
 end;
 $$;
 
 comment on function public.class_roster_email_context is
-  'Addresses for the live enrollments on one class. Checks inside that the '
-  'caller teaches it or administers the institute — it is the only way to '
-  'enumerate student addresses, so the check cannot live at the call site.';
+  'Addresses for the live enrollments on one class. Checks inside that the caller teaches it or administers the institute — it is the only way to enumerate student addresses, so the check cannot live at the call site.';
 
 revoke execute on function public.class_roster_email_context(uuid) from public, anon;
 grant  execute on function public.class_roster_email_context(uuid) to authenticated, service_role;

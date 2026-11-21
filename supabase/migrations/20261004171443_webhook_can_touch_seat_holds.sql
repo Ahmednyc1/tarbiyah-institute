@@ -27,5 +27,8 @@
 -- by the student through hold_seat — and never deletes one, because a
 -- released hold is the record that answers "I paid and I'm not on the list".
 -- ============================================================================
+--
+-- Applied to production as version 20261004171443; the SQL below is exactly what
+-- production recorded (supabase_migrations.schema_migrations). Realigned 21 Nov 2026.
 
 grant select, update on public.seat_holds to service_role;

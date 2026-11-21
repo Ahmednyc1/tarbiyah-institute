@@ -14,6 +14,9 @@
 -- SECURITY INVOKER: an admin sees everything, a student sees their own, and
 -- the RLS policies on payments decide which — this adds no access of its own.
 -- ============================================================================
+--
+-- Applied to production as version 20260928174109; the SQL below is exactly what
+-- production recorded (supabase_migrations.schema_migrations). Realigned 21 Nov 2026.
 
 create or replace function public.payments_report(
   p_from date,
@@ -71,15 +74,6 @@ comment on function public.payments_report is
 
 grant execute on function public.payments_report(date, date) to authenticated;
 
-
--- ---------------------------------------------------------------------------
--- Waived fees — income that was never going to arrive
--- ---------------------------------------------------------------------------
--- Without this a waived seat looks identical to an unpaid one, and finance
--- spends the month chasing a debt the sheikh forgave.
---
--- Not filtered by date: a waiver has no timestamp of its own. It is a standing
--- decision about a place on a course, so the whole current picture is shown.
 create or replace function public.waived_fees()
 returns table (
   enrollment_id  uuid,

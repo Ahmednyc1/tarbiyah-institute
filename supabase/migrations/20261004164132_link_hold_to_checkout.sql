@@ -19,6 +19,9 @@
 -- SECURITY DEFINER, scoped to the caller's own live hold. A student may say
 -- "this hold of mine is now this checkout session" and nothing else.
 -- ============================================================================
+--
+-- Applied to production as version 20261004164132; the SQL below is exactly what
+-- production recorded (supabase_migrations.schema_migrations). Realigned 21 Nov 2026.
 
 create or replace function public.attach_checkout_session(
   p_hold_id    uuid,
@@ -50,9 +53,6 @@ begin
      and person_id = v_person
      and released_at is null;
 
-  -- Loud rather than silent. A hold that cannot be linked means the webhook
-  -- will later bank a payment with a null reference, losing the one thing that
-  -- makes a repeat delivery detectable — the caller needs to know now.
   if not found then
     raise exception 'That hold is not yours, or it is no longer live'
       using errcode = 'insufficient_privilege';
@@ -61,7 +61,6 @@ end;
 $$;
 
 comment on function public.attach_checkout_session is
-  'Records which Stripe Checkout Session is paying for a hold. Scoped to the '
-  'caller''s own live hold.';
+  'Records which Stripe Checkout Session is paying for a hold. Scoped to the caller''s own live hold.';
 
 grant execute on function public.attach_checkout_session(uuid, text, text) to authenticated;
