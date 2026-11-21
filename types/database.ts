@@ -65,6 +65,51 @@ export type Database = {
           },
         ]
       }
+      answers: {
+        Row: {
+          author_id: string | null
+          body: string
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          question_id: string
+          updated_at: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          created_at?: string
+          id?: string
+          is_anonymous?: boolean
+          question_id: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          created_at?: string
+          id?: string
+          is_anonymous?: boolean
+          question_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "answers_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "questions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       assignments: {
         Row: {
           class_id: string
@@ -745,6 +790,64 @@ export type Database = {
         }
         Relationships: []
       }
+      questions: {
+        Row: {
+          author_id: string | null
+          body: string
+          class_id: string
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          is_answered: boolean
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          author_id?: string | null
+          body: string
+          class_id: string
+          created_at?: string
+          id?: string
+          is_anonymous?: boolean
+          is_answered?: boolean
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string | null
+          body?: string
+          class_id?: string
+          created_at?: string
+          id?: string
+          is_anonymous?: boolean
+          is_answered?: boolean
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "questions_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "questions_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "class_availability"
+            referencedColumns: ["class_id"]
+          },
+          {
+            foreignKeyName: "questions_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       seat_holds: {
         Row: {
           class_id: string
@@ -1052,6 +1155,23 @@ export type Database = {
         Args: { p_hold_id: string; p_session_id: string; p_status?: string }
         Returns: undefined
       }
+      class_questions: {
+        Args: { p_class_id: string }
+        Returns: {
+          answer_count: number
+          author_name: string
+          author_role: string
+          body: string
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          is_answered: boolean
+          is_mine: boolean
+          last_activity: string
+          title: string
+          updated_at: string
+        }[]
+      }
       class_roster_email_context: {
         Args: { p_class_id: string }
         Returns: {
@@ -1068,7 +1188,17 @@ export type Database = {
           person_id: string
         }[]
       }
+      delete_answer: { Args: { p_answer_id: string }; Returns: undefined }
       delete_course: { Args: { p_course_id: string }; Returns: undefined }
+      delete_question: { Args: { p_question_id: string }; Returns: undefined }
+      edit_answer: {
+        Args: { p_answer_id: string; p_body: string }
+        Returns: undefined
+      }
+      edit_question: {
+        Args: { p_body: string; p_question_id: string; p_title: string }
+        Returns: undefined
+      }
       enrol_person: {
         Args: {
           p_class_id: string
@@ -1141,6 +1271,50 @@ export type Database = {
           term: string
         }[]
       }
+      post_answer: {
+        Args: { p_anonymous?: boolean; p_body: string; p_question_id: string }
+        Returns: string
+      }
+      post_question: {
+        Args: {
+          p_anonymous?: boolean
+          p_body: string
+          p_class_id: string
+          p_title: string
+        }
+        Returns: string
+      }
+      question_notification_context: {
+        Args: { p_question_id: string }
+        Returns: {
+          asker_name: string
+          body: string
+          class_id: string
+          course_code: string
+          course_title: string
+          teacher_email: string
+          teacher_first_name: string
+          teacher_person_id: string
+          title: string
+        }[]
+      }
+      question_thread: {
+        Args: { p_question_id: string }
+        Returns: {
+          author_name: string
+          author_role: string
+          body: string
+          class_id: string
+          created_at: string
+          id: string
+          is_anonymous: boolean
+          is_answered: boolean
+          is_mine: boolean
+          kind: string
+          title: string
+          updated_at: string
+        }[]
+      }
       redeem_hold: {
         Args: { p_amount_paid?: number; p_hold_id: string }
         Returns: string
@@ -1199,6 +1373,10 @@ export type Database = {
       }
       set_grade_categories: {
         Args: { p_categories: Json; p_class_id: string }
+        Returns: undefined
+      }
+      set_question_answered: {
+        Args: { p_answered: boolean; p_question_id: string }
         Returns: undefined
       }
       waived_fees: {

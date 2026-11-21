@@ -1,7 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, ClipboardCheck, SlidersHorizontal } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  ClipboardCheck,
+  MessageSquare,
+  SlidersHorizontal,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { GradebookGrid, type CategoryGroup, type StudentRow } from "@/components/gradebook-grid";
@@ -170,6 +176,12 @@ export default async function ClassGradebookPage({ params }: PageProps<"/gradebo
           <Link href={`/gradebook/${classId}/setup`}>
             <SlidersHorizontal className="mr-1.5 h-4 w-4" />
             Scheme &amp; work
+          </Link>
+        </Button>
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/discussion/${classId}`}>
+            <MessageSquare className="mr-1.5 h-4 w-4" />
+            Discussion
           </Link>
         </Button>
       </div>

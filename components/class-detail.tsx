@@ -1,4 +1,5 @@
-import { PlayCircle } from "lucide-react";
+import Link from "next/link";
+import { MessageSquare, PlayCircle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LinkedText } from "@/components/linked-text";
 import { formatFee } from "@/lib/format";
@@ -60,6 +61,16 @@ export function ClassDetail({
         {detail.meetingSchedule ? ` · ${detail.meetingSchedule}` : ""}
         {detail.teacherName ? ` · ${detail.teacherName}` : ""}
       </p>
+
+      {audience === "student" ? (
+        <Link
+          href={`/discussion/${detail.classId}`}
+          className="mt-5 inline-flex items-center gap-1.5 rounded-md border border-border bg-card px-3 py-1.5 text-sm font-medium text-primary shadow-card hover:border-primary/40"
+        >
+          <MessageSquare className="h-4 w-4" />
+          Discussion board
+        </Link>
+      ) : null}
 
       {/* Headline grade */}
       <div className="mt-8 rounded-lg border border-border bg-card p-6 shadow-card">

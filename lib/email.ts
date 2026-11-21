@@ -23,7 +23,8 @@ export type EmailKind =
   | "address_confirmation"
   | "grades_published"
   | "session_published"
-  | "class_reminder";
+  | "class_reminder"
+  | "question_posted";
 
 /**
  * Who it comes from, and where a reply lands.
