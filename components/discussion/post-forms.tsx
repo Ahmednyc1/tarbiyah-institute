@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, type ReactNode } from "react";
 import {
   answerQuestion,
   askQuestion,
@@ -98,20 +98,50 @@ export function AnswerForm({
   classId,
   questionId,
   canBeAnonymous,
+  parentId,
+  replyingTo,
+  onCancel,
 }: {
   classId: string;
   questionId: string;
   canBeAnonymous: boolean;
+  /** Set when replying to another reply rather than to the question. */
+  parentId?: string;
+  /** Who is being replied to, for the heading. */
+  replyingTo?: string;
+  onCancel?: () => void;
 }) {
   const [state, action, pending] = useActionState<PostState, FormData>(answerQuestion, null);
+  const compact = Boolean(parentId);
 
   return (
-    <form action={action} className="rounded-lg border border-border bg-card p-6 shadow-card">
+    <form
+      action={action}
+      className={
+        compact
+          ? "mt-3 rounded-md border border-border bg-background p-4"
+          : "rounded-lg border border-border bg-card p-6 shadow-card"
+      }
+    >
       <input type="hidden" name="classId" value={classId} />
       <input type="hidden" name="questionId" value={questionId} />
-      <h2 className="font-display text-xl text-primary">Your answer</h2>
-      <textarea name="body" rows={4} maxLength={5000} required className={`mt-3 ${textareaClass}`} />
-      <span className="mt-1.5 block text-xs text-muted-foreground">{LINK_HINT}</span>
+      {parentId ? <input type="hidden" name="parentId" value={parentId} /> : null}
+      {compact ? (
+        <p className="text-sm text-muted-foreground">
+          Replying to <span className="font-medium text-foreground">{replyingTo}</span>
+        </p>
+      ) : (
+        <h2 className="font-display text-xl text-primary">Your answer</h2>
+      )}
+      <textarea
+        name="body"
+        rows={compact ? 3 : 4}
+        maxLength={5000}
+        required
+        autoFocus={compact}
+        className={`mt-3 ${textareaClass}`}
+      />
+      {compact ? null : <span className="mt-1.5 block text-xs text-muted-foreground">{LINK_HINT}</span>}
 
       {canBeAnonymous ? (
         <div className="mt-4">
@@ -119,13 +149,82 @@ export function AnswerForm({
         </div>
       ) : null}
 
-      <div className="mt-5 flex flex-wrap items-center gap-3">
-        <Button type="submit" disabled={pending} className="bg-primary hover:bg-primary-deep">
-          {pending ? "Posting…" : "Post answer"}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <Button
+          type="submit"
+          size={compact ? "sm" : "default"}
+          disabled={pending}
+          className="bg-primary hover:bg-primary-deep"
+        >
+          {pending ? "Posting…" : compact ? "Post reply" : "Post answer"}
         </Button>
+        {onCancel ? (
+          <Button type="button" size="sm" variant="ghost" onClick={onCancel} disabled={pending}>
+            Cancel
+          </Button>
+        ) : null}
         <Message state={state} />
       </div>
     </form>
+  );
+}
+
+/** "Reply" under a post, opening a small form in place. */
+export function ReplyComposer({
+  classId,
+  questionId,
+  parentId,
+  replyingTo,
+  canBeAnonymous,
+}: {
+  classId: string;
+  questionId: string;
+  parentId: string;
+  replyingTo: string;
+  canBeAnonymous: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        className="text-sm font-medium text-primary underline-offset-2 hover:underline"
+      >
+        Reply
+      </button>
+    );
+  }
+
+  return (
+    <AnswerForm
+      classId={classId}
+      questionId={questionId}
+      parentId={parentId}
+      replyingTo={replyingTo}
+      canBeAnonymous={canBeAnonymous}
+      onCancel={() => setOpen(false)}
+    />
+  );
+}
+
+/**
+ * A long list of replies, folded after the first few: "Show 6 more replies".
+ * The hidden replies are already rendered on the server; this only reveals
+ * them, so nothing is fetched when the button is pressed.
+ */
+export function MoreReplies({ count, children }: { count: number; children: ReactNode }) {
+  const [shown, setShown] = useState(false);
+  if (shown) return <>{children}</>;
+  return (
+    <button
+      type="button"
+      onClick={() => setShown(true)}
+      className="mt-2 text-sm font-medium text-primary underline-offset-2 hover:underline"
+    >
+      Show {count} more {count === 1 ? "reply" : "replies"}
+    </button>
   );
 }
 
@@ -146,6 +245,7 @@ export function PostControls({
   canDelete,
   answered,
   canMarkAnswered,
+  inline,
 }: {
   kind: "question" | "answer";
   classId: string;
@@ -157,6 +257,8 @@ export function PostControls({
   canDelete: boolean;
   answered?: boolean;
   canMarkAnswered?: boolean;
+  /** Sit in a row with "Reply" rather than under a divider. */
+  inline?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const [state, action, pending] = useActionState<PostState, FormData>(
@@ -190,7 +292,13 @@ export function PostControls({
   if (!canEdit && !canDelete && !canMarkAnswered) return null;
 
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+    <div
+      className={
+        inline
+          ? "flex flex-wrap items-center gap-1"
+          : "mt-4 flex flex-wrap items-center gap-2 border-t border-border pt-3"
+      }
+    >
       {canMarkAnswered ? (
         <form action={setAnswered}>
           <input type="hidden" name="classId" value={classId} />

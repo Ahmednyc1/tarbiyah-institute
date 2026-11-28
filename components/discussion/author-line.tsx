@@ -2,21 +2,22 @@ import { cn } from "@/lib/utils";
 
 /**
  * Who wrote a post, with their role in this class — or "Anonymous student".
+ * Roles shown: Teacher and Student only.
  *
  * `name` and `role` arrive already blanked by the database for an anonymous
  * post; this only decides how to draw that. "You" is shown to the author of
  * their own post (anonymous or not), so they can tell which one is theirs.
  */
 
+// Only two labels. An admin who neither teaches nor takes the class gets
+// none — the database returns no role for them (28 Nov 2026).
 const ROLE_LABEL: Record<string, string> = {
-  instructor: "Instructor",
-  admin: "Admin",
+  teacher: "Teacher",
   student: "Student",
 };
 
 const ROLE_STYLE: Record<string, string> = {
-  instructor: "bg-primary text-primary-foreground",
-  admin: "bg-gold/25 text-foreground",
+  teacher: "bg-primary text-primary-foreground",
   student: "bg-secondary text-secondary-foreground",
 };
 
@@ -40,14 +41,14 @@ export function AuthorLine({
       <span className={cn("font-medium", anonymous ? "italic text-foreground/70" : "text-foreground")}>
         {display}
       </span>
-      {role && !anonymous ? (
+      {role && ROLE_LABEL[role] && !anonymous ? (
         <span
           className={cn(
             "rounded px-1.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider",
             ROLE_STYLE[role] ?? ROLE_STYLE.student,
           )}
         >
-          {ROLE_LABEL[role] ?? role}
+          {ROLE_LABEL[role]}
         </span>
       ) : null}
       {mine ? (

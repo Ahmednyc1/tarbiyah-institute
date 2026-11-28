@@ -42,6 +42,7 @@ function checkBody(body: string, what: "question" | "answer"): string | null {
 /** A refusal from the database, as a sentence a person can act on. */
 function refusal(message: string | undefined): string {
   if (!message) return "That didn't save. Please try again.";
+  if (/no longer exists/i.test(message)) return "That reply was deleted, so it can't be answered.";
   if (/not in that class|no such question|only edit|cannot/i.test(message)) return NOT_ALLOWED;
   return "That didn't save. Please try again.";
 }
@@ -98,6 +99,8 @@ export async function answerQuestion(_prev: PostState, formData: FormData): Prom
   const questionId = text(formData, "questionId");
   const body = text(formData, "body");
   const anonymous = formData.get("anonymous") === "on";
+  // Empty for an answer to the question itself; otherwise the reply being answered.
+  const parentId = text(formData, "parentId") || null;
 
   const problem = checkBody(body, "answer");
   if (problem) return { error: problem };
@@ -107,6 +110,7 @@ export async function answerQuestion(_prev: PostState, formData: FormData): Prom
     p_question_id: questionId,
     p_body: body,
     p_anonymous: anonymous,
+    ...(parentId ? { p_parent_id: parentId } : {}),
   });
 
   if (error || !answerId) return { error: refusal(error?.message) };

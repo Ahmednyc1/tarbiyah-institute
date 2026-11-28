@@ -4,11 +4,11 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { AuthorLine } from "@/components/discussion/author-line";
 import { AnswerForm, PostControls } from "@/components/discussion/post-forms";
+import { ReplyTree } from "@/components/discussion/reply-tree";
 import { LinkedText } from "@/components/linked-text";
 import { getViewer } from "@/lib/account";
 import { getDiscussionClass, postedAt } from "@/lib/discussion";
 import { createClient } from "@/lib/supabase/server";
-import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Discussion" };
 
@@ -33,6 +33,8 @@ export default async function QuestionThreadPage({
   // A question from another class reached through this class's URL.
   if (!question || question.class_id !== classId) notFound();
   const answers = rows.filter((r) => r.kind === "answer");
+  // The heading counts what people can read, not the "deleted" placeholders.
+  const liveCount = answers.filter((a) => !a.is_deleted).length;
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-16">
@@ -82,47 +84,12 @@ export default async function QuestionThreadPage({
 
       {/* Answers */}
       <h2 className="mt-10 font-display text-2xl text-primary">
-        {answers.length === 0
+        {liveCount === 0
           ? "No answers yet"
-          : `${answers.length} ${answers.length === 1 ? "answer" : "answers"}`}
+          : `${liveCount} ${liveCount === 1 ? "reply" : "replies"}`}
       </h2>
 
-      <ul className="mt-4 space-y-3">
-        {answers.map((a) => {
-          const fromInstructor = a.author_role === "instructor";
-          return (
-            <li
-              key={a.id}
-              id={`answer-${a.id}`}
-              className={cn(
-                "scroll-mt-24 rounded-lg border bg-card p-5 shadow-card",
-                // The Sheikh's answers stand out: that is usually what people came for.
-                fromInstructor ? "border-primary/50 border-l-4" : "border-border",
-              )}
-            >
-              <AuthorLine
-                name={a.author_name}
-                role={a.author_role}
-                anonymous={a.is_anonymous}
-                mine={a.is_mine}
-                when={postedAt(a.created_at)}
-              />
-              <p className="mt-3 whitespace-pre-line leading-relaxed text-foreground/90">
-                <LinkedText text={a.body} />
-              </p>
-              <PostControls
-                kind="answer"
-                classId={classId}
-                questionId={questionId}
-                answerId={a.id}
-                body={a.body}
-                canEdit={a.is_mine}
-                canDelete={a.is_mine || cls.moderates}
-              />
-            </li>
-          );
-        })}
-      </ul>
+      <ReplyTree rows={answers} ctx={{ classId, questionId, moderates: cls.moderates }} />
 
       <div className="mt-8">
         <AnswerForm classId={classId} questionId={questionId} canBeAnonymous={!cls.moderates} />

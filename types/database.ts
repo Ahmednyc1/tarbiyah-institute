@@ -72,6 +72,8 @@ export type Database = {
           created_at: string
           id: string
           is_anonymous: boolean
+          is_deleted: boolean
+          parent_id: string | null
           question_id: string
           updated_at: string
         }
@@ -81,6 +83,8 @@ export type Database = {
           created_at?: string
           id?: string
           is_anonymous?: boolean
+          is_deleted?: boolean
+          parent_id?: string | null
           question_id: string
           updated_at?: string
         }
@@ -90,6 +94,8 @@ export type Database = {
           created_at?: string
           id?: string
           is_anonymous?: boolean
+          is_deleted?: boolean
+          parent_id?: string | null
           question_id?: string
           updated_at?: string
         }
@@ -100,6 +106,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "people"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "answers_parent_same_question"
+            columns: ["parent_id", "question_id"]
+            isOneToOne: false
+            referencedRelation: "answers"
+            referencedColumns: ["id", "question_id"]
           },
           {
             foreignKeyName: "answers_question_id_fkey"
@@ -1272,7 +1285,12 @@ export type Database = {
         }[]
       }
       post_answer: {
-        Args: { p_anonymous?: boolean; p_body: string; p_question_id: string }
+        Args: {
+          p_anonymous?: boolean
+          p_body: string
+          p_parent_id?: string
+          p_question_id: string
+        }
         Returns: string
       }
       post_question: {
@@ -1309,8 +1327,10 @@ export type Database = {
           id: string
           is_anonymous: boolean
           is_answered: boolean
+          is_deleted: boolean
           is_mine: boolean
           kind: string
+          parent_id: string
           title: string
           updated_at: string
         }[]
