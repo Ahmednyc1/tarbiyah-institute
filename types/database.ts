@@ -704,6 +704,83 @@ export type Database = {
           },
         ]
       }
+      messages: {
+        Row: {
+          audience: string
+          audience_label: string
+          body: string
+          class_id: string | null
+          created_at: string
+          failed_count: number
+          finished_at: string | null
+          id: string
+          recipient_count: number
+          sender_person_id: string | null
+          sent_count: number
+          session_id: string | null
+          subject: string
+        }
+        Insert: {
+          audience: string
+          audience_label: string
+          body: string
+          class_id?: string | null
+          created_at?: string
+          failed_count?: number
+          finished_at?: string | null
+          id?: string
+          recipient_count?: number
+          sender_person_id?: string | null
+          sent_count?: number
+          session_id?: string | null
+          subject: string
+        }
+        Update: {
+          audience?: string
+          audience_label?: string
+          body?: string
+          class_id?: string | null
+          created_at?: string
+          failed_count?: number
+          finished_at?: string | null
+          id?: string
+          recipient_count?: number
+          sender_person_id?: string | null
+          sent_count?: number
+          session_id?: string | null
+          subject?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "messages_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "class_availability"
+            referencedColumns: ["class_id"]
+          },
+          {
+            foreignKeyName: "messages_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_sender_person_id_fkey"
+            columns: ["sender_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "messages_session_id_fkey"
+            columns: ["session_id"]
+            isOneToOne: false
+            referencedRelation: "class_sessions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payments: {
         Row: {
           amount: number
@@ -1240,6 +1317,10 @@ export type Database = {
           term: string
         }[]
       }
+      finish_message: {
+        Args: { p_failed: number; p_message_id: string; p_sent: number }
+        Returns: undefined
+      }
       generate_sessions: {
         Args: {
           p_class_id: string
@@ -1264,6 +1345,29 @@ export type Database = {
           email: string
           expires_at: string
           first_name: string
+        }[]
+      }
+      message_audience: {
+        Args: {
+          p_audience: string
+          p_class_id?: string
+          p_person_ids?: string[]
+          p_session_id?: string
+        }
+        Returns: {
+          email: string
+          first_name: string
+          full_name: string
+          person_id: string
+        }[]
+      }
+      message_people_search: {
+        Args: { p_query: string }
+        Returns: {
+          detail: string
+          email: string
+          full_name: string
+          person_id: string
         }[]
       }
       payments_report: {
@@ -1335,6 +1439,21 @@ export type Database = {
           updated_at: string
         }[]
       }
+      recent_messages: {
+        Args: { p_limit?: number }
+        Returns: {
+          audience: string
+          audience_label: string
+          created_at: string
+          failed_count: number
+          finished_at: string
+          id: string
+          recipient_count: number
+          sender_name: string
+          sent_count: number
+          subject: string
+        }[]
+      }
       redeem_hold: {
         Args: { p_amount_paid?: number; p_hold_id: string }
         Returns: string
@@ -1398,6 +1517,18 @@ export type Database = {
       set_question_answered: {
         Args: { p_answered: boolean; p_question_id: string }
         Returns: undefined
+      }
+      start_message: {
+        Args: {
+          p_audience: string
+          p_audience_label: string
+          p_body: string
+          p_class_id?: string
+          p_recipient_count: number
+          p_session_id?: string
+          p_subject: string
+        }
+        Returns: string
       }
       waived_fees: {
         Args: never

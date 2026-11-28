@@ -24,7 +24,8 @@ export type EmailKind =
   | "grades_published"
   | "session_published"
   | "class_reminder"
-  | "question_posted";
+  | "question_posted"
+  | "staff_message";
 
 /**
  * Who it comes from, and where a reply lands.

@@ -35,6 +35,7 @@ export function SiteHeader({
     // Admins can grade any class, so this must match the /gradebook guard —
     // teacher OR admin, not teacher alone.
     ...(isTeacher || isAdmin ? [{ href: "/gradebook", label: "Gradebook" }] : []),
+    ...(isTeacher || isAdmin ? [{ href: "/messages", label: "Messages" }] : []),
     ...(isAdmin ? [{ href: "/admin", label: "Admin" }] : []),
   ];
 
