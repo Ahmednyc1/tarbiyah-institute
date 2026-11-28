@@ -56,8 +56,12 @@ export function AuthorLine({
           {anonymous ? "You (only you can see this)" : "You"}
         </span>
       ) : null}
-      <span aria-hidden>·</span>
-      <span>{when}</span>
+      {/* One piece, so on a narrow screen the dot wraps with the date instead
+          of being left dangling at the end of the line above. */}
+      <span className="whitespace-nowrap">
+        <span aria-hidden>· </span>
+        {when}
+      </span>
     </p>
   );
 }
