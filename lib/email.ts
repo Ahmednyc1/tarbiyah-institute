@@ -42,6 +42,25 @@ const FROM = process.env.EMAIL_FROM ?? FROM_EMAIL;
 // to go somewhere else entirely, which nobody chose.
 const REPLY_TO = process.env.EMAIL_REPLY_TO ?? CONTACT_EMAIL;
 
+/**
+ * Test sites send to one inbox, never to students.
+ *
+ * Vercel preview deployments run against the staging database, whose people
+ * include made-up students and real staff. With EMAIL_REDIRECT_TO set (on
+ * Preview only), every email goes to that one address instead, with the
+ * intended recipient in the subject — so "email the whole class" can be tried
+ * for real and read in one inbox.
+ *
+ * And the other way round: a preview with a Resend key but NO redirect
+ * refuses to send at all. Somebody adding the key to Preview and forgetting
+ * the redirect must not be able to reach a real person from a test site.
+ * Production ignores the redirect entirely, so a stray value there cannot
+ * swallow every receipt.
+ */
+const IS_PREVIEW = process.env.VERCEL_ENV === "preview";
+const REDIRECT_TO =
+  process.env.VERCEL_ENV === "production" ? undefined : process.env.EMAIL_REDIRECT_TO?.trim() || undefined;
+
 /** Whether email is set up at all. Cheap, and safe to call anywhere. */
 export function emailIsConfigured(): boolean {
   return Boolean(process.env.RESEND_API_KEY);
@@ -124,6 +143,16 @@ export async function sendEmail(input: SendEmailInput): Promise<{ ok: boolean; i
     return { ok: false };
   }
 
+  if (IS_PREVIEW && !REDIRECT_TO) {
+    console.warn(`[email] ${kind} to ${to} refused — preview without EMAIL_REDIRECT_TO`);
+    await record({ kind, to, subject, personId, classId, contextId, status: "failed", error: "preview without redirect" });
+    return { ok: false };
+  }
+
+  // On a test site: deliver to the one test inbox, and say who it was for.
+  const deliverTo = REDIRECT_TO ?? to;
+  const deliverSubject = REDIRECT_TO ? `[Test → ${to}] ${subject}` : subject;
+
   let providerId: string | undefined;
   let failure: string | undefined;
 
@@ -138,9 +167,9 @@ export async function sendEmail(input: SendEmailInput): Promise<{ ok: boolean; i
       const { data, error } = await resend.emails.send(
         {
           from: FROM,
-          to,
+          to: deliverTo,
           replyTo: REPLY_TO,
-          subject,
+          subject: deliverSubject,
           html,
           ...(text ? { text } : {}),
           ...(scheduledAt ? { scheduledAt } : {}),
